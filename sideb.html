@@ -44,7 +44,7 @@
         width: 2158.617284px !important;
         height: 1024px !important;
         transform-origin: center center !important;
-        opacity: 0; /* Появится после расчета */
+        opacity: 0;
     }
     #cassette {
         position: absolute !important;
@@ -169,7 +169,11 @@
     --b-letter-left: 21.1%; --b-letter-top: 11.7%; --b-letter-font: 30px;
     --b-side-left: 20.9%; --b-side-top: 16%; --b-side-font: 10px;
     --b-guest-left: 50%; --b-guest-bottom: 91%; --b-guest-font: 12px;
-    --b-coin-gap-x: 22px; --b-coin-gap-y: 4px;
+    
+    /* --- РАССТОЯНИЕ МЕЖДУ МОНЕТАМИ --- */
+    --b-coin-gap-x: 22px; /* Отступ по горизонтали */
+    --b-coin-gap-y: 4px;  /* Отступ по вертикали */
+    
     --b-serial-font: 12px; --b-serial-gap: 14px;
     --b-collection-left: 12.5%; --b-collection-top: var(--b-scroll-top); --b-collection-width: 75.4%; --b-collection-height: var(--b-scroll-height); --b-collection-padding-top: 2px;
 }
@@ -192,7 +196,9 @@
     width: var(--b-collection-width) !important; height: var(--b-collection-height) !important; max-height: var(--b-collection-height) !important;
     display: grid !important; grid-template-columns: repeat(3, var(--nft-coin)) !important;
     justify-content: center !important; justify-items: center !important; align-items: start !important; align-content: start !important;
-    column-gap: 22px !important; row-gap: var(--b-coin-gap-y) !important;
+    /* Используем переменные, чтобы они работали */
+    column-gap: var(--b-coin-gap-x) !important; 
+    row-gap: var(--b-coin-gap-y) !important;
     padding: var(--b-collection-padding-top) 0 2px 0 !important;
     overflow-x: hidden !important; overflow-y: auto !important;
     scrollbar-width: none !important; -ms-overflow-style: none !important;
@@ -229,12 +235,6 @@
     pointer-events: auto !important; cursor: pointer !important;
 }
 .side-glow-letter.side-b-letter, .side-glow-side.side-b-side { pointer-events: none !important; }
-<style>
-#overlayViewport #objectLayer.sideb-collection {
-    grid-template-columns: repeat(3, var(--nft-coin)) !important;
-    column-gap: 30px !important;
-    gap: 4px 22px !important;
-}
 </style>
 </head>
 <body>
