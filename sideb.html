@@ -94,6 +94,7 @@
         margin-top: 8px !important; line-height: 1 !important; font-family: "Courier New", monospace !important;
         font-size: 11px !important; font-weight: 700 !important; text-shadow: 0 1px 2px rgba(255, 255, 255, 0.95);
         white-space: nowrap; pointer-events: none;
+		 color: #000000 !important; /* <--- ВОТ ЭТА СТРОКА */
     }
 
     .nft-back { display: flex; flex-direction: column; align-items: center; width: 100%; height: 100%; position: relative; border-radius: 50%; overflow: hidden; }
@@ -584,7 +585,7 @@ class SideBViewer {
             back.appendChild(this.buildBack(nft.coin, meta, this.serialTextOf(nft)));
             coin3d.appendChild(back); scene.appendChild(coin3d);
             var serial = document.createElement('div'); serial.className = 'nft-item-serial';
-            serial.textContent = this.serialTextOf(nft) + ' • ' + this.protoOf(nft); serial.style.color = meta.color;
+            serial.textContent = this.serialTextOf(nft) + ' • ' + this.protoOf(nft);
             card.appendChild(scene); card.appendChild(serial);
 
             let isDragging = false, prevX = 0, prevY = 0, rotX = 5, rotY = 0, velocityX = 0, velocityY = 0, animationFrame;
