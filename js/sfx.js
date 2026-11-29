@@ -13,6 +13,25 @@
     var flipAudio = null, flipVolume = 0.9;
     var reelAudio = null, reelOn = false, REEL_VOL = 0.22;
     var musicAudio = null, musicOn = false, musicIndex = 0, MUSIC_VOL = 0.35;
+    // Handoff state keeps the current track/time when Side A and Side B
+    // navigate to each other as separate HTML documents.
+    var MUSIC_HANDOFF_KEY = 'scpm_music_handoff';
+    var musicResumeTime = 0;
+    var musicShouldResume = false;
+    var musicHasHandoff = false;
+    var lastMusicStateSave = 0;
+
+    try {
+        var handoff = JSON.parse(sessionStorage.getItem(MUSIC_HANDOFF_KEY) || 'null');
+        if (handoff && typeof handoff === 'object') {
+            var handoffIndex = parseInt(handoff.index, 10);
+            if (Number.isInteger(handoffIndex) && handoffIndex >= 0) musicIndex = handoffIndex;
+            var handoffTime = Number(handoff.time);
+            musicResumeTime = Number.isFinite(handoffTime) && handoffTime > 0 ? handoffTime : 0;
+            musicShouldResume = handoff.playing === true;
+            musicHasHandoff = true;
+        }
+    } catch (e) {}
 
     try {
         var savedVol = localStorage.getItem('scpm_music_volume');
@@ -27,10 +46,19 @@
                 MUSIC_PLAYLIST = list.map(function(name) { return 'assets/sfx/music/' + name; });
                 console.log('[Sfx] Плейлист загружен:', MUSIC_PLAYLIST);
                 try {
-                    var savedIdx = parseInt(localStorage.getItem('scpm_music_idx') || '0', 10);
-                    musicIndex = (Number.isInteger(savedIdx) && savedIdx < MUSIC_PLAYLIST.length) ? savedIdx : 0;
+                    if (!musicHasHandoff) {
+                        var savedIdx = parseInt(localStorage.getItem('scpm_music_idx') || '0', 10);
+                        musicIndex = (Number.isInteger(savedIdx) && savedIdx >= 0 && savedIdx < MUSIC_PLAYLIST.length) ? savedIdx : 0;
+                    } else if (musicIndex >= MUSIC_PLAYLIST.length) {
+                        musicIndex = 0;
+                    }
                 } catch (e) {}
                 updateMusicUI();
+                // Try to resume as soon as the playlist is available. If the
+                // browser blocks autoplay, the first user gesture retries it.
+                if (musicShouldResume && !muted) {
+                    setTimeout(resumeMusicFromHandoff, 0);
+                }
             }
         })
         .catch(function(e) { console.warn('[Sfx] Не удалось загрузить playlist.json.', e); });
@@ -44,10 +72,15 @@
         return ctx;
     }
 
-    function unlock() {
+    function isMusicControl(target) {
+        return !!(target && target.closest && target.closest(
+            '#btnMusicToggle, #btnMusicPlay, #btnMusicMute, #btnMusicPrev, #btnMusicNext'
+        ));
+    }
+
+    function unlock(skipAutoStart) {
         var c = getCtx();
-        if (!c) return;
-        if (c.state === 'suspended') c.resume().catch(function () {});
+        if (c && c.state === 'suspended') c.resume().catch(function () {});
         unlocked = true;
         if (!flipAudio) {
             try {
@@ -56,11 +89,16 @@
                 flipAudio.volume = flipVolume;
             } catch (e) {}
         }
-        if (!muted) tryAutoStartMusic();
+        if (!skipAutoStart && !muted) tryAutoStartMusic();
     }
 
     ['pointerdown', 'keydown', 'touchstart'].forEach(function (ev) {
-        global.addEventListener(ev, unlock, { once: true, passive: true });
+        global.addEventListener(ev, function (event) {
+            // Let the actual music button decide play/pause. A global
+            // auto-start on pointerdown would otherwise immediately undo
+            // the user's toggle action.
+            unlock(isMusicControl(event && event.target));
+        }, { once: true, passive: true });
     });
 
     function flipCassetteSynth() {
@@ -154,63 +192,202 @@
 
     function isReelOn() { return reelOn; }
 
-    function playMusicIndex(index, play) {
+    function saveMusicHandoff(force) {
+        var now = Date.now();
+        if (!force && now - lastMusicStateSave < 900) return;
+        lastMusicStateSave = now;
+        try {
+            var currentTime = musicAudio && Number.isFinite(musicAudio.currentTime)
+                ? musicAudio.currentTime
+                : musicResumeTime;
+            var playing = !!(musicOn || musicShouldResume || (musicAudio && !musicAudio.paused));
+            sessionStorage.setItem(MUSIC_HANDOFF_KEY, JSON.stringify({
+                index: musicIndex,
+                time: Math.max(0, Number(currentTime) || 0),
+                playing: playing
+            }));
+            localStorage.setItem('scpm_music_idx', String(musicIndex));
+        } catch (e) {}
+    }
+
+    function startMusicAudio(audio) {
+        if (!audio || audio !== musicAudio || muted) return;
+        if (!audio.paused && musicOn) return;
+
+        if (audio.readyState < 1) {
+            if (!audio._scpmWaitingForMetadata) {
+                audio._scpmWaitingForMetadata = true;
+                audio.addEventListener('loadedmetadata', function () {
+                    audio._scpmWaitingForMetadata = false;
+                    startMusicAudio(audio);
+                }, { once: true });
+            }
+            return;
+        }
+
+        if (musicResumeTime > 0) {
+            try {
+                var target = musicResumeTime;
+                if (Number.isFinite(audio.duration) && audio.duration > 0) {
+                    target = Math.min(target, Math.max(0, audio.duration - 0.25));
+                }
+                audio.currentTime = target;
+                musicResumeTime = 0;
+            } catch (e) {}
+        }
+
+        var playPromise;
+        try { playPromise = audio.play(); }
+        catch (e) {
+            musicOn = false;
+            if (musicHasHandoff) musicShouldResume = true;
+            updateMusicUI();
+            return;
+        }
+
+        function playbackStarted() {
+            if (audio !== musicAudio) return;
+            musicOn = true;
+            musicShouldResume = false;
+            musicHasHandoff = true;
+            try { localStorage.setItem('scpm_music_auto', '1'); } catch (e) {}
+            saveMusicHandoff(true);
+            setReel(true);
+            updateMusicUI();
+        }
+
+        if (playPromise && typeof playPromise.then === 'function') {
+            playPromise.then(playbackStarted).catch(function () {
+                musicOn = false;
+                if (musicHasHandoff) {
+                    musicShouldResume = true;
+                    musicResumeTime = Number(audio.currentTime) || musicResumeTime;
+                    saveMusicHandoff(true);
+                }
+                updateMusicUI();
+            });
+        } else {
+            playbackStarted();
+        }
+    }
+
+    function playMusicIndex(index, play, startAt) {
         if (!MUSIC_PLAYLIST.length) return;
         index = ((index % MUSIC_PLAYLIST.length) + MUSIC_PLAYLIST.length) % MUSIC_PLAYLIST.length;
         musicIndex = index;
-        try { localStorage.setItem('scpm_music_idx', musicIndex); } catch (e) {}
+        musicResumeTime = Math.max(0, Number(startAt) || 0);
+        try { localStorage.setItem('scpm_music_idx', String(musicIndex)); } catch (e) {}
         if (musicAudio) { try { musicAudio.pause(); } catch (e) {} }
         var url = MUSIC_PLAYLIST[musicIndex];
         try {
             musicAudio = new Audio(url);
             musicAudio.preload = 'auto';
             musicAudio.volume = MUSIC_VOL;
-            musicAudio.addEventListener('ended', function () { playMusicIndex(musicIndex + 1, true); });
+            musicAudio.addEventListener('timeupdate', function () { saveMusicHandoff(false); });
+            musicAudio.addEventListener('ended', function () {
+                musicShouldResume = false;
+                musicResumeTime = 0;
+                playMusicIndex(musicIndex + 1, true, 0);
+            });
             musicAudio.addEventListener('error', function () {
                 console.warn('[Sfx] music load error:', url);
-                if (MUSIC_PLAYLIST.length > 1 && musicOn) setTimeout(function () { playMusicIndex(musicIndex + 1, true); }, 500);
+                if (MUSIC_PLAYLIST.length > 1 && (musicOn || musicShouldResume)) {
+                    setTimeout(function () { playMusicIndex(musicIndex + 1, true, 0); }, 500);
+                }
             });
             if (play && !muted) {
-                var p = musicAudio.play();
-                if (p && typeof p.then === 'function') {
-                    p.then(function () { musicOn = true; setReel(true); updateMusicUI(); }).catch(function () { musicOn = false; updateMusicUI(); });
-                } else { musicOn = true; setReel(true); updateMusicUI(); }
-            } else { musicOn = false; updateMusicUI(); }
+                startMusicAudio(musicAudio);
+            } else {
+                musicOn = false;
+                updateMusicUI();
+                saveMusicHandoff(true);
+            }
         } catch (e) { console.warn(e); }
+    }
+
+    function resumeMusicFromHandoff() {
+        if (!musicShouldResume || muted || !MUSIC_PLAYLIST.length) return;
+        if (musicIndex >= MUSIC_PLAYLIST.length) musicIndex = 0;
+        if (!musicAudio) {
+            playMusicIndex(musicIndex, true, musicResumeTime);
+        } else {
+            startMusicAudio(musicAudio);
+        }
     }
 
     function setMusic(on) {
         if (muted) on = false;
         if (!on) {
+            saveMusicHandoff(true);
             if (musicAudio) { try { musicAudio.pause(); } catch (e) {} }
-            musicOn = false; setReel(false); updateMusicUI(); return;
+            musicOn = false;
+            musicShouldResume = false;
+            musicHasHandoff = true;
+            try { localStorage.setItem('scpm_music_auto', '0'); } catch (e) {}
+            setReel(false);
+            saveMusicHandoff(true);
+            updateMusicUI();
+            return;
         }
-        if (!musicAudio) { playMusicIndex(musicIndex, true); return; }
-        var p = musicAudio.play();
-        if (p && typeof p.then === 'function') {
-            p.then(function () { musicOn = true; setReel(true); updateMusicUI(); }).catch(function () { musicOn = false; updateMusicUI(); });
-        } else { musicOn = true; setReel(true); updateMusicUI(); }
+
+        try { localStorage.setItem('scpm_music_auto', '1'); } catch (e) {}
+        musicHasHandoff = true;
+        if (!musicAudio) {
+            playMusicIndex(musicIndex, true, musicResumeTime);
+            return;
+        }
+        startMusicAudio(musicAudio);
     }
 
-    function nextTrack() { playMusicIndex(musicIndex + 1, true); }
-    function prevTrack() { playMusicIndex(musicIndex - 1, true); }
+    function nextTrack() {
+        musicShouldResume = false;
+        musicResumeTime = 0;
+        musicHasHandoff = true;
+        try { localStorage.setItem('scpm_music_auto', '1'); } catch (e) {}
+        playMusicIndex(musicIndex + 1, true, 0);
+    }
+    function prevTrack() {
+        musicShouldResume = false;
+        musicResumeTime = 0;
+        musicHasHandoff = true;
+        try { localStorage.setItem('scpm_music_auto', '1'); } catch (e) {}
+        playMusicIndex(musicIndex - 1, true, 0);
+    }
     function isMusicOn() { return musicOn; }
     function getPlaylist() { return MUSIC_PLAYLIST.slice(); }
     function getTrackIndex() { return musicIndex; }
 
     function tryAutoStartMusic() {
         if (muted || musicOn || !MUSIC_PLAYLIST.length) return;
+        if (musicShouldResume) {
+            resumeMusicFromHandoff();
+            return;
+        }
+        // Respect a pause made by the user on the previous side.
+        if (musicHasHandoff) return;
         try { var auto = localStorage.getItem('scpm_music_auto') !== '0'; if (!auto) return; } catch (e) {}
         setMusic(true);
     }
+
+    // The old HTML document is destroyed during A <-> B navigation. Save
+    // the exact track and playback position before that happens.
+    global.addEventListener('pagehide', function () { saveMusicHandoff(true); });
+    global.addEventListener('beforeunload', function () { saveMusicHandoff(true); });
+    document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'hidden') saveMusicHandoff(true);
+    });
 
     function setMuted(v) {
         muted = !!v;
         try { localStorage.setItem('scpm_sfx_muted', muted ? '1' : '0'); } catch (e) {}
         if (muted) {
+            saveMusicHandoff(true);
             setReel(false);
             if (musicAudio) { try { musicAudio.pause(); } catch (e) {} }
             musicOn = false;
+            musicShouldResume = false;
+            musicHasHandoff = true;
+            saveMusicHandoff(true);
         }
         updateMusicUI();
     }
@@ -224,7 +401,7 @@
         var playIcon = document.getElementById('iconPlay');
         var pauseIcon = document.getElementById('iconPause');
         var playBtn = document.getElementById('btnMusicPlay');
-        var toggleBtn = document.getElementById('btnMusicToggle'); // Для Стороны B
+        var toggleBtn = document.getElementById('btnMusicToggle');
 
         if (volIcon && muteIcon) {
             if (muted) {
@@ -248,9 +425,11 @@
             }
         }
 
-        // Обновляем иконку на Стороне B
         if (toggleBtn) {
             toggleBtn.textContent = musicOn ? '🔊' : '🔇';
+            toggleBtn.title = musicOn ? 'Пауза' : 'Включить музыку';
+            toggleBtn.setAttribute('aria-pressed', musicOn ? 'true' : 'false');
+            toggleBtn.classList.toggle('active', musicOn);
         }
     }
 
@@ -259,59 +438,47 @@
         if (muteBtn && muteBtn.dataset.bound !== '1') {
             muteBtn.dataset.bound = '1';
             muteBtn.addEventListener('click', function () {
-                unlock();
+                unlock(true);
                 setMuted(!isMuted());
                 if (!isMuted() && !musicOn) setMusic(true);
             });
         }
-        
         var playBtn = document.getElementById('btnMusicPlay');
         if (playBtn && playBtn.dataset.bound !== '1') {
             playBtn.dataset.bound = '1';
             playBtn.addEventListener('click', function () {
-                unlock();
+                unlock(true);
                 if (isMuted()) setMuted(false);
                 setMusic(!musicOn);
-                try { localStorage.setItem('scpm_music_auto', musicOn ? '1' : '0'); } catch (e) {}
             });
         }
-
-        // Привязка кнопки на Стороне B
         var toggleBtn = document.getElementById('btnMusicToggle');
         if (toggleBtn && toggleBtn.dataset.bound !== '1') {
             toggleBtn.dataset.bound = '1';
             toggleBtn.addEventListener('click', function () {
-                unlock();
+                unlock(true);
                 if (isMuted()) setMuted(false);
                 setMusic(!musicOn);
-                try { localStorage.setItem('scpm_music_auto', musicOn ? '1' : '0'); } catch (e) {}
             });
         }
-
         var prevBtn = document.getElementById('btnMusicPrev');
         if (prevBtn && prevBtn.dataset.bound !== '1') {
             prevBtn.dataset.bound = '1';
-            prevBtn.addEventListener('click', function () { unlock(); if (isMuted()) setMuted(false); prevTrack(); });
+            prevBtn.addEventListener('click', function () { unlock(true); if (isMuted()) setMuted(false); prevTrack(); });
         }
         var nextBtn = document.getElementById('btnMusicNext');
         if (nextBtn && nextBtn.dataset.bound !== '1') {
             nextBtn.dataset.bound = '1';
-            nextBtn.addEventListener('click', function () { unlock(); if (isMuted()) setMuted(false); nextTrack(); });
+            nextBtn.addEventListener('click', function () { unlock(true); if (isMuted()) setMuted(false); nextTrack(); });
         }
         updateMusicUI();
     }
 
     function boot() {
         bindMusicButtons();
-        
-        // Включаем музыку при первом клике на странице (браузеры этого требуют)
-        document.addEventListener('pointerdown', function unlockOnce() {
-            document.removeEventListener('pointerdown', unlockOnce);
-            unlock();
-            if (!muted && !musicOn) {
-                tryAutoStartMusic();
-            }
-        }, { once: true, passive: true });
+        // First-gesture autoplay is handled by the global unlock listeners
+        // above. Keeping a second pointerdown handler here would race with
+        // the Side B play/pause button.
     }
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
