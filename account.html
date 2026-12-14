@@ -1,60 +1,378 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="ru">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SCPM Studio — Account</title>
-  <link rel="stylesheet" href="css/editor.css">
-  <link rel="stylesheet" href="css/account.css">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SCPM Studio — Account</title>
+    <link rel="stylesheet" href="css/editor.css">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Roboto+Condensed:wght@700;800&display=swap" rel="stylesheet">
+
+    <style>
+        /* =========================================================
+           1. СКРЫВАЕМ ПАНЕЛИ
+           ========================================================= */
+        #topbar, #properties, #statusbar {
+            display: none !important;
+        }
+
+        body:not(.admin-mode) #workspace {
+            width: 100vw !important;
+            height: 100vh !important;
+            overflow: hidden !important;
+            display: flex !important;
+            justify-content: center !important;
+            align-items: center !important;
+            background: #202020 !important;
+        }
+        
+        body:not(.admin-mode) #scene {
+            width: 100% !important;
+            height: 100% !important;
+            display: flex !important;
+            justify-content: center !important;
+            align-items: center !important;
+            padding: 0 !important;
+            overflow: hidden !important;
+        }
+
+        /* =========================================================
+           2. ГЕОМЕТРИЯ (КАК НА СТОРОНЕ B)
+           ========================================================= */
+        #sceneContainer {
+            position: absolute !important;
+            top: 50% !important;
+            left: 50% !important;
+            width: 2158.617284px !important;
+            height: 1024px !important;
+            transform-origin: center center !important;
+            opacity: 0;
+        }
+        #cassette {
+            position: absolute !important;
+            left: 311.308642px !important;
+            top: 0 !important;
+            width: 1536px !important;
+            height: 1024px !important;
+            object-fit: fill !important;
+            display: block !important;
+        }
+        #overlayViewport {
+            position: absolute !important;
+            left: 0 !important;
+            top: 0 !important;
+            width: 1366px !important;
+            height: 648px !important;
+            transform: scale(1.580246913580) !important;
+            transform-origin: top left !important;
+        }
+
+        /* =========================================================
+           3. СТИЛИ ДЛЯ НАДПИСЕЙ И КНОПКИ ПЕРЕХОДА
+           ========================================================= */
+        :root {
+            --b-letter-left: 21.1%;
+            --b-letter-top: 11.7%;
+            --b-letter-font: 30px;
+            --b-side-left: 20.9%;
+            --b-side-top: 16%;
+            --b-side-font: 10px;
+            --b-new-left: 56.5%;
+            --b-new-top: 11.4%;
+            --b-new-width: 8.55%;
+            --b-new-height: 3.9%;
+            --b-new-font: 22.5px;
+            --b-motto-left: 6.2%;
+            --b-motto-top: 56.55%;
+            --b-motto-width: 87.6%;
+            --b-motto-height: 6.2%;
+            --b-motto-font: 20.2px;
+        }
+
+        #cassetteNew {
+            left: var(--b-new-left) !important;
+            top: var(--b-new-top) !important;
+            width: var(--b-new-width) !important;
+            height: var(--b-new-height) !important;
+            font-size: var(--b-new-font) !important;
+        }
+        #cassetteMotto {
+            left: var(--b-motto-left) !important;
+            top: var(--b-motto-top) !important;
+            width: var(--b-motto-width) !important;
+            height: var(--b-motto-height) !important;
+            font-size: var(--b-motto-font) !important;
+        }
+
+        .side-glow-letter.side-b-letter {
+            left: var(--b-letter-left) !important;
+            top: var(--b-letter-top) !important;
+            font-size: var(--b-letter-font) !important;
+        }
+        .side-glow-side.side-b-side {
+            left: var(--b-side-left) !important;
+            top: var(--b-side-top) !important;
+            font-size: var(--b-side-font) !important;
+        }
+
+        #btnFlipSide.side-letter-flip {
+            left: var(--b-letter-left, 21.1%) !important;
+            top: var(--b-letter-top, 11.7%) !important;
+            width: 88px !important;
+            height: 92px !important;
+            transform: translate(-50%, -50%) !important;
+            display: block !important;
+            z-index: 1000 !important;
+            pointer-events: auto !important;
+            cursor: pointer !important;
+        }
+        .side-glow-letter.side-b-letter,
+        .side-glow-side.side-b-side {
+            pointer-events: none !important;
+        }
+
+        /* =========================================================
+           4. ПАНЕЛЬ АККАУНТА (ВМЕСТО NFT)
+           ========================================================= */
+        #accountPanel {
+            position: absolute !important;
+            left: 12.5% !important;
+            top: 16.8% !important;
+            width: 75.4% !important;
+            height: 39.06% !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            z-index: 20 !important;
+            pointer-events: auto !important;
+        }
+
+        .account-card {
+            width: 100%;
+            max-width: 520px;
+            background: rgba(0, 0, 0, 0.75);
+            border: 1px solid #00ff41;
+            border-radius: 8px;
+            padding: 20px;
+            color: #00ff41;
+            font-family: "JetBrains Mono", monospace;
+            box-shadow: 0 0 20px rgba(0, 255, 65, 0.2);
+            max-height: 100%;
+            overflow-y: auto;
+            box-sizing: border-box;
+        }
+
+        .account-card h1 {
+            font-size: 20px;
+            margin: 0 0 5px;
+            color: #00ff41;
+        }
+        .account-card .sub {
+            font-size: 12px;
+            color: #00aa41;
+            margin: 0 0 15px;
+        }
+
+        .account-card label {
+            display: block;
+            margin: 10px 0;
+            font-size: 12px;
+            color: #00ff41;
+        }
+
+        .account-card input {
+            width: 100%;
+            padding: 8px;
+            margin-top: 4px;
+            background: #111;
+            border: 1px solid #00ff41;
+            color: #00ff41;
+            font-family: "JetBrains Mono", monospace;
+            font-size: 12px;
+            box-sizing: border-box;
+            outline: none;
+        }
+        .account-card input:focus {
+            border-color: #ffffff;
+            box-shadow: 0 0 8px rgba(0, 255, 65, 0.6);
+        }
+
+        .account-card button {
+            display: block;
+            width: 100%;
+            margin-top: 10px;
+            padding: 8px 12px;
+            border-radius: 4px;
+            border: 1px solid #00ff41;
+            background: transparent;
+            color: #00ff41;
+            font-family: "JetBrains Mono", monospace;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .account-card button:hover {
+            background: rgba(0, 255, 65, 0.15);
+            box-shadow: 0 0 10px rgba(0, 255, 65, 0.5);
+        }
+        .account-card button.primary {
+            background: #00ff41;
+            color: #000;
+        }
+        .account-card button.primary:hover {
+            background: #ffffff;
+            border-color: #ffffff;
+        }
+        .account-card button.danger {
+            border-color: #ff5c5c;
+            color: #ff5c5c;
+        }
+        .account-card button.danger:hover {
+            background: rgba(255, 92, 92, 0.15);
+            box-shadow: 0 0 10px rgba(255, 92, 92, 0.5);
+        }
+        .account-card button.secondary {
+            border-color: #00aa41;
+            color: #00aa41;
+        }
+        .account-card button.secondary:hover {
+            border-color: #00ff41;
+            color: #00ff41;
+        }
+
+        .profile-line {
+            display: flex;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 8px 0;
+            border-bottom: 1px solid rgba(0, 255, 65, 0.3);
+            font-size: 12px;
+            color: #00aa41;
+        }
+        .profile-line strong {
+            color: #00ff41;
+            overflow-wrap: anywhere;
+            text-align: right;
+        }
+
+        .account-message {
+            min-height: 20px;
+            margin-top: 10px;
+            font-size: 12px;
+            color: #00aa41;
+        }
+        .account-message.error {
+            color: #ff5c5c;
+        }
+    </style>
 </head>
-<body>
+<body class="play-mode">
 <div id="app">
-  <header id="topbar">
-    <div class="logo-group"><span class="logo">SCPM Studio</span><span class="version">Account</span></div>
-    <div id="toolbar">
-      <a href="index.html" class="tool-btn">↩ Side A</a>
-      <a href="sideb.html" class="tool-btn">↪ Side B</a>
-    </div>
-    <div class="status">● ACCOUNT</div>
-  </header>
+    <main id="workspace">
+        <section id="scene">
+            <div id="sceneContainer">
+                <img id="cassette" src="assets/cassette-b.png" alt="SCPM Cassette Side B">
+                
+                <div id="overlayViewport">
+                    <div id="cassetteNew" aria-hidden="true">NEW</div>
+                    <div id="cassetteMotto" aria-hidden="true">ВЕЛИЧИЕ ИЗМЕРЯЕТСЯ В МАТЕРИАЛЬНОМ</div>
 
-  <main class="account-shell">
-    <section class="account-card">
-      <h1>Personal Account</h1>
-      <p class="sub">Управление доступом и кошельками SCPM</p>
+                    <!-- Панель аккаунта (вместо NFT) -->
+                    <div id="accountPanel">
+                        <div class="account-card">
+                            <h1>Personal Account</h1>
+                            <p class="sub">Управление доступом и кошельками SCPM</p>
 
-      <div id="authPanel">
-        <form id="loginForm" name="loginForm">
-          <label>Email<input id="email" name="email" type="email" autocomplete="email" required></label>
-          <label>Password<input id="password" name="password" type="password" autocomplete="current-password" minlength="6" required></label>
-          <button class="primary" type="submit">Sign in</button>
-        </form>
-        <button id="signupBtn" class="secondary" type="button">Create account</button>
-      </div>
+                            <div id="authPanel">
+                                <form id="loginForm" name="loginForm">
+                                    <label>Email<input id="email" name="email" type="email" autocomplete="email" required></label>
+                                    <label>Password<input id="password" name="password" type="password" autocomplete="current-password" minlength="6" required></label>
+                                    <button class="primary" type="submit">Sign in</button>
+                                </form>
+                                <button id="signupBtn" class="secondary" type="button">Create account</button>
+                            </div>
 
-      <section id="profilePanel" hidden>
-        <div class="profile-line"><span>Email</span><strong id="userEmail">—</strong></div>
-        <div class="profile-line"><span>Nickname</span><strong id="userNickname">—</strong></div>
-        
-        <!-- Поле для ввода никнейма -->
-        <div style="display: flex; gap: 10px; margin-top: 10px; margin-bottom: 20px;">
-            <input id="nicknameInput" type="text" placeholder="Введите ваш никнейм" style="flex: 1;">
-            <button id="saveNicknameBtn" class="primary" type="button" style="width: auto; margin-top: 0; white-space: nowrap;">Сохранить</button>
-        </div>
+                            <section id="profilePanel" hidden>
+                                <div class="profile-line"><span>Email</span><strong id="userEmail">—</strong></div>
+                                <div class="profile-line"><span>Nickname</span><strong id="userNickname">—</strong></div>
 
-        <div class="profile-line"><span>Ethereum Wallet</span><strong id="walletValue">Not connected</strong></div>
-        <button id="walletBtn" class="secondary" type="button">Connect Ethereum wallet</button>
-        
-        <button id="logoutBtn" class="danger" type="button" style="margin-top: 30px;">Sign out</button>
-      </section>
+                                <div style="display: flex; gap: 10px; margin-top: 10px; margin-bottom: 10px;">
+                                    <input id="nicknameInput" type="text" placeholder="Введите ваш никнейм" style="flex: 1;">
+                                    <button id="saveNicknameBtn" class="primary" type="button" style="width: auto; margin-top: 0; white-space: nowrap;">Сохранить</button>
+                                </div>
 
-      <div id="accountMessage" class="account-message"></div>
-    </section>
-  </main>
+                                <div class="profile-line"><span>Ethereum Wallet</span><strong id="walletValue">Not connected</strong></div>
+                                <button id="walletBtn" class="secondary" type="button">Connect Ethereum wallet</button>
+
+                                <button id="logoutBtn" class="danger" type="button" style="margin-top: 20px;">Sign out</button>
+                            </section>
+
+                            <div id="accountMessage" class="account-message"></div>
+                        </div>
+                    </div>
+
+                    <!-- Кнопка перехода на Side B -->
+                    <a href="sideb.html" id="btnFlipSide" class="side-letter-flip" title="Перевернуть кассету → Side B" aria-label="Flip to Side B"></a>
+                    <span class="side-glow-letter side-b-letter">B</span>
+                    <span class="side-glow-side side-b-side">SIDE</span>
+                </div><!-- /#overlayViewport -->
+            </div>
+        </section>
+    </main>
 </div>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="js/auth.js"></script>
+<script src="js/auth.js?v=2"></script>
 <script src="js/wallet.js"></script>
 <script src="js/account.js"></script>
+
+<script>
+/* ============================================================
+   МАСШТАБИРОВАНИЕ КАССЕТЫ (КАК НА СТОРОНЕ B)
+   ============================================================ */
+(function() {
+    const container = document.getElementById('sceneContainer');
+    const img = document.getElementById('cassette');
+    const overlay = document.getElementById('overlayViewport');
+    if (!container || !img || !overlay) return;
+
+    const DESIGN_WIDTH = 2158.61728395;
+    const DESIGN_HEIGHT = 1024;
+
+    function fitCanvas() {
+        const scale = Math.min(
+            window.innerWidth / DESIGN_WIDTH,
+            window.innerHeight / DESIGN_HEIGHT
+        );
+        if (!Number.isFinite(scale) || scale <= 0) return;
+
+        container.style.width = DESIGN_WIDTH + 'px';
+        container.style.height = DESIGN_HEIGHT + 'px';
+        overlay.style.width = '1366px';
+        overlay.style.height = '648px';
+        overlay.style.transform = 'scale(1.580246913580)';
+        img.style.left = '311.30864198px';
+        img.style.top = '0';
+        img.style.width = '1536px';
+        img.style.height = '1024px';
+
+        container.style.transform = 'translate(-50%, -50%) scale(' + scale + ')';
+        container.style.opacity = '1';
+    }
+
+    if (img.complete && img.naturalWidth) requestAnimationFrame(fitCanvas);
+    else img.addEventListener('load', fitCanvas, { once: true });
+
+    window.addEventListener('resize', fitCanvas, { passive: true });
+    window.addEventListener('orientationchange', fitCanvas, { passive: true });
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', fitCanvas, { passive: true });
+    setTimeout(fitCanvas, 100);
+    setTimeout(fitCanvas, 500);
+})();
+</script>
+
 </body>
 </html>
