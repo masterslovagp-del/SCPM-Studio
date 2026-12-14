@@ -8,10 +8,11 @@ window.qrTools = {
        QR ведёт сюда: siteUrl + /nft.html?coin=…&serial=… */
     siteUrl: "https://scpm-studio.example",
 
-    nftUrl(coin, serialText) {
-        return this.siteUrl + "/nft.html?coin=" + encodeURIComponent(coin) +
-            "&serial=" + encodeURIComponent(serialText);
-    },
+       nftUrl: function(coin, serialText) {
+        // Замени 'scpm-studio-henna.vercel.app' на свой домен Vercel, если он изменится
+        var base = window.location.origin; 
+        return base + '/nft.html?coin=' + encodeURIComponent(coin) + '&serial=' + encodeURIComponent(serialText);
+    }
 
     dataUrl(text, size) {
         try {
