@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SCPM Studio — Account</title>
     <link rel="stylesheet" href="css/editor.css">
+    <link rel="stylesheet" href="css/sideb.css">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -70,25 +71,36 @@
         }
 
         /* =========================================================
-           3. СТИЛИ ДЛЯ НАДПИСЕЙ И КНОПКИ ПЕРЕХОДА
+           3. КООРДИНАТЫ НАДПИСЕЙ (КАК НА СТОРОНЕ B)
            ========================================================= */
         :root {
-            --b-letter-left: 21.1%;
-            --b-letter-top: 11.7%;
-            --b-letter-font: 30px;
-            --b-side-left: 20.9%;
-            --b-side-top: 16%;
-            --b-side-font: 10px;
             --b-new-left: 56.5%;
             --b-new-top: 11.4%;
             --b-new-width: 8.55%;
             --b-new-height: 3.9%;
             --b-new-font: 22.5px;
+
             --b-motto-left: 6.2%;
             --b-motto-top: 56.55%;
             --b-motto-width: 87.6%;
             --b-motto-height: 6.2%;
             --b-motto-font: 20.2px;
+
+            --b-letter-left: 21.1%;
+            --b-letter-top: 11.7%;
+            --b-letter-font: 30px;
+
+            --b-side-left: 20.9%;
+            --b-side-top: 16%;
+            --b-side-font: 10px;
+
+            /* Параметры скроллбара — точно как на Стороне B */
+            --b-scroll-x: 81.3%;
+            --b-scroll-y: 16.8%;
+            --b-scroll-width: 5px;
+            --b-scroll-height: 39.06%;
+            --b-scroll-thumb: #bbbbbb;
+            --b-scroll-track: transparent;
         }
 
         #cassetteNew {
@@ -134,14 +146,14 @@
         }
 
         /* =========================================================
-           4. ПАНЕЛЬ АККАУНТА (ВМЕСТО NFT)
+           4. ПАНЕЛЬ АККАУНТА
            ========================================================= */
         #accountPanel {
             position: absolute !important;
             left: 12.5% !important;
-            top: 16.8% !important;
+            top: 17.3% !important;   /* чуть опустили окно входа */
             width: 75.4% !important;
-            height: 39.06% !important;
+            height: 38.56% !important; /* чуть уменьшили высоту, чтобы не задеть слоган */
             display: flex !important;
             align-items: center !important;
             justify-content: center !important;
@@ -152,16 +164,27 @@
         .account-card {
             width: 100%;
             max-width: 520px;
-            background: rgba(0, 0, 0, 0.75);
+            max-height: 100%;
+            background: rgba(0, 0, 0, 0.82);
             border: 1px solid #00ff41;
             border-radius: 8px;
             padding: 20px;
             color: #00ff41;
             font-family: "JetBrains Mono", monospace;
             box-shadow: 0 0 20px rgba(0, 255, 65, 0.2);
-            max-height: 100%;
             overflow-y: auto;
             box-sizing: border-box;
+        }
+
+        /* Прячем нативный скроллбар */
+        .account-card {
+            scrollbar-width: none !important;
+            -ms-overflow-style: none !important;
+        }
+        .account-card::-webkit-scrollbar {
+            display: none !important;
+            width: 0 !important;
+            height: 0 !important;
         }
 
         .account-card h1 {
@@ -267,6 +290,45 @@
         .account-message.error {
             color: #ff5c5c;
         }
+
+        /* =========================================================
+           5. КАСТОМНЫЙ СКРОЛЛБАР — КАК НА СТОРОНЕ B
+           ========================================================= */
+        #accountScrollRail {
+            position: absolute !important;
+            left: var(--b-scroll-x) !important;
+            top: var(--b-scroll-y) !important;
+            width: var(--b-scroll-width) !important;
+            height: var(--b-scroll-height) !important;
+            box-sizing: border-box !important;
+            background: var(--b-scroll-track) !important;
+            border: 1px solid rgba(210, 210, 210, .42) !important;
+            border-radius: 999px !important;
+            z-index: 100 !important;
+            display: block;
+            visibility: visible !important;
+            opacity: 1 !important;
+            pointer-events: auto !important;
+            cursor: pointer;
+            box-shadow: 0 0 4px rgba(0,0,0,.55);
+        }
+        #accountScrollThumb {
+            position: absolute !important;
+            left: 0 !important;
+            top: 0;
+            width: 100% !important;
+            min-height: 30px;
+            box-sizing: border-box !important;
+            border: 1px solid rgba(255,255,255,.38) !important;
+            border-radius: 999px !important;
+            background: var(--b-scroll-thumb) !important;
+            box-shadow: 0 0 5px rgba(0,0,0,.55), inset 0 0 2px rgba(255,255,255,.55);
+            cursor: grab;
+            touch-action: none;
+            user-select: none;
+        }
+        #accountScrollThumb:hover { background: #f7931a !important; }
+        #accountScrollThumb:active { cursor: grabbing; }
     </style>
 </head>
 <body class="play-mode">
@@ -280,7 +342,7 @@
                     <div id="cassetteNew" aria-hidden="true">NEW</div>
                     <div id="cassetteMotto" aria-hidden="true">ВЕЛИЧИЕ ИЗМЕРЯЕТСЯ В МАТЕРИАЛЬНОМ</div>
 
-                    <!-- Панель аккаунта (вместо NFT) -->
+                    <!-- Панель аккаунта -->
                     <div id="accountPanel">
                         <div class="account-card">
                             <h1>Personal Account</h1>
@@ -314,6 +376,11 @@
                         </div>
                     </div>
 
+                    <!-- Кастомный скроллбар -->
+                    <div id="accountScrollRail" aria-label="Прокрутка аккаунта" role="scrollbar" aria-controls="accountCard" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                        <div id="accountScrollThumb" tabindex="0" aria-label="Перетащить для прокрутки"></div>
+                    </div>
+
                     <!-- Кнопка перехода на Side B -->
                     <a href="sideb.html" id="btnFlipSide" class="side-letter-flip" title="Перевернуть кассету → Side B" aria-label="Flip to Side B"></a>
                     <span class="side-glow-letter side-b-letter">B</span>
@@ -331,7 +398,7 @@
 
 <script>
 /* ============================================================
-   МАСШТАБИРОВАНИЕ КАССЕТЫ (КАК НА СТОРОНЕ B)
+   1. МАСШТАБИРОВАНИЕ КАССЕТЫ
    ============================================================ */
 (function() {
     const container = document.getElementById('sceneContainer');
@@ -371,6 +438,90 @@
     if (window.visualViewport) window.visualViewport.addEventListener('resize', fitCanvas, { passive: true });
     setTimeout(fitCanvas, 100);
     setTimeout(fitCanvas, 500);
+})();
+
+/* ============================================================
+   2. КАСТОМНЫЙ СКРОЛЛБАР ДЛЯ ОКНА АККАУНТА
+   ============================================================ */
+(function () {
+    const card = document.querySelector('.account-card');
+    const rail = document.getElementById('accountScrollRail');
+    const thumb = document.getElementById('accountScrollThumb');
+    if (!card || !rail || !thumb) return;
+
+    let dragging = false;
+    let dragStartY = 0;
+    let dragStartScroll = 0;
+
+    function updateScrollbar() {
+        const viewport = card.clientHeight;
+        const content = card.scrollHeight;
+        const track = rail.clientHeight;
+        const maxScroll = Math.max(0, content - viewport);
+
+        if (maxScroll <= 1) {
+            rail.style.display = 'none';
+            return;
+        }
+
+        rail.style.display = 'block';
+        const thumbHeight = Math.max(30, Math.min(track, track * viewport / content));
+        const maxThumbTop = Math.max(0, track - thumbHeight);
+        const thumbTop = (card.scrollTop / maxScroll) * maxThumbTop;
+
+        thumb.style.height = thumbHeight + 'px';
+        thumb.style.top = thumbTop + 'px';
+        rail.setAttribute('aria-valuenow', String(Math.round((card.scrollTop / maxScroll) * 100)));
+    }
+
+    card.addEventListener('scroll', updateScrollbar, { passive: true });
+
+    thumb.addEventListener('pointerdown', function (event) {
+        const maxScroll = card.scrollHeight - card.clientHeight;
+        if (maxScroll <= 1) return;
+        dragging = true;
+        dragStartY = event.clientY;
+        dragStartScroll = card.scrollTop;
+        thumb.setPointerCapture(event.pointerId);
+        event.preventDefault();
+    });
+
+    thumb.addEventListener('pointermove', function (event) {
+        if (!dragging) return;
+        const maxScroll = card.scrollHeight - card.clientHeight;
+        const thumbTravel = rail.clientHeight - thumb.offsetHeight;
+        if (maxScroll <= 0 || thumbTravel <= 0) return;
+        const deltaY = event.clientY - dragStartY;
+        card.scrollTop = dragStartScroll + deltaY * (maxScroll / thumbTravel);
+    });
+
+    function stopDragging() { dragging = false; }
+    thumb.addEventListener('pointerup', stopDragging);
+    thumb.addEventListener('pointercancel', stopDragging);
+    thumb.addEventListener('lostpointercapture', stopDragging);
+
+    rail.addEventListener('pointerdown', function (event) {
+        if (event.target === thumb || thumb.contains(event.target)) return;
+        const maxScroll = card.scrollHeight - card.clientHeight;
+        const thumbTravel = rail.clientHeight - thumb.offsetHeight;
+        if (maxScroll <= 0 || thumbTravel <= 0) return;
+        const rect = rail.getBoundingClientRect();
+        const targetTop = Math.max(0, Math.min(thumbTravel, event.clientY - rect.top - thumb.offsetHeight / 2));
+        card.scrollTo({ top: (targetTop / thumbTravel) * maxScroll, behavior: 'smooth' });
+    });
+
+    if ('ResizeObserver' in window) {
+        const ro = new ResizeObserver(updateScrollbar);
+        ro.observe(card);
+        ro.observe(rail);
+    }
+    const mo = new MutationObserver(() => requestAnimationFrame(updateScrollbar));
+    mo.observe(card, { childList: true, subtree: true });
+
+    window.addEventListener('resize', updateScrollbar);
+    requestAnimationFrame(updateScrollbar);
+    setTimeout(updateScrollbar, 250);
+    setTimeout(updateScrollbar, 800);
 })();
 </script>
 
