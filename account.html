@@ -394,6 +394,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="js/auth.js?v=2"></script>
 <script src="js/wallet.js"></script>
+<script src="js/sfx.js"></script>
 <script src="js/account.js"></script>
 
 <script>
@@ -523,7 +524,26 @@
     setTimeout(updateScrollbar, 250);
     setTimeout(updateScrollbar, 800);
 })();
-</script>
+<script>
+/* Страховка: если handoff говорит, что музыка играла — пробуем
+   возобновить её на каждом клике/касании, пока она не заиграет. */
+(function () {
+    function tryResume() {
+        if (!window.scpmSfx) return;
+        if (window.scpmSfx.isMusicOn()) return;
 
+        var handoff = null;
+        try { handoff = JSON.parse(sessionStorage.getItem('scpm_music_handoff') || 'null'); } catch (e) {}
+        if (!handoff || !handoff.playing) return;
+
+        // unlock() внутри сам вызовет tryAutoStartMusic() и resumeMusicFromHandoff()
+        window.scpmSfx.unlock();
+    }
+
+    ['pointerdown', 'keydown', 'touchstart'].forEach(function (ev) {
+        document.addEventListener(ev, tryResume, { passive: true });
+    });
+})();
+</script>
 </body>
 </html>
