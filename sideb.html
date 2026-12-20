@@ -557,10 +557,14 @@ class SideBViewer {
         var list = this.filtered(); var meta = this.coinMeta[this.activeTab];
         
         if (list.length === 0) {
-            var msg = (this.viewMode === 'mine') ? 'Купите NFT на стороне A' : 'Проданных монет пока нет';
-            this.layer.innerHTML = '<div class="nft-empty-hint"><span>КОЛЛЕКЦИЯ ПУСТА</span><span>' + msg + '</span></div>';
-            return;
-        }
+    this.layer.innerHTML =
+        '<div class="nft-empty-hint">' +
+            '<span>Тут пока что пусто</span>' +
+            '<span>Но скоро здесь появится ваша первая NFT монета</span>' +
+            '<span>Купите NFT на стороне A</span>' +
+        '</div>';
+    return;
+}
 
         list.forEach(nft => {
             var card = document.createElement('div'); card.className = 'nft-collection-item';
